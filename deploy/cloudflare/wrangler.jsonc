@@ -1,0 +1,7 @@
+{
+  "name": "pasal",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "pasal.chetansingh.com.np", "custom_domain": true }],
+  "vars": { "ORIGIN": "https://pasal.onrender.com" },
+}
