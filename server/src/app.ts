@@ -24,7 +24,10 @@ declare module 'fastify' {
 
 export async function buildApp(db: Db, env: Env): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: env.NODE_ENV === 'test' ? false : { level: env.LOG_LEVEL, redact: ['req.headers.cookie', 'req.body.pin'] },
+    logger:
+      env.NODE_ENV === 'test'
+        ? false
+        : { level: env.LOG_LEVEL, redact: ['req.headers.cookie', 'req.body.pin'] },
     trustProxy: (_addr: string, hop: number) => hop < env.TRUST_PROXY_HOPS,
     bodyLimit: 2 * 1024 * 1024, // product photos
   });
@@ -45,6 +48,7 @@ export async function buildApp(db: Db, env: Env): Promise<FastifyInstance> {
         frameAncestors: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
+        upgradeInsecureRequests: env.cookieSecure ? [] : null,
       },
     },
     crossOriginEmbedderPolicy: false,
@@ -67,11 +71,15 @@ export async function buildApp(db: Db, env: Env): Promise<FastifyInstance> {
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof AppError) {
-      return reply.code(err.status).send({ error: err.code, message: err.message, details: err.details });
+      return reply
+        .code(err.status)
+        .send({ error: err.code, message: err.message, details: err.details });
     }
     const e = err as { statusCode?: number; code?: string; message: string; validation?: unknown };
     if (e.statusCode === 429) {
-      return reply.code(429).send({ error: 'rate_limited', message: 'Too many tries. Wait a minute.' });
+      return reply
+        .code(429)
+        .send({ error: 'rate_limited', message: 'Too many tries. Wait a minute.' });
     }
     if (e.code === '23514' || e.code === 'P0001' || e.code === 'P0002') {
       req.log.warn({ err }, 'database rule refused a change');
@@ -81,7 +89,9 @@ export async function buildApp(db: Db, env: Env): Promise<FastifyInstance> {
       return reply.code(e.statusCode).send({ error: 'bad_request', message: e.message });
     }
     req.log.error({ err }, 'unhandled error');
-    return reply.code(500).send({ error: 'server_error', message: 'Something went wrong. Nothing was saved.' });
+    return reply
+      .code(500)
+      .send({ error: 'server_error', message: 'Something went wrong. Nothing was saved.' });
   });
 
   app.get('/api/health', { config: { public: true } }, async () => {
@@ -97,7 +107,13 @@ export async function buildApp(db: Db, env: Env): Promise<FastifyInstance> {
   homeRoutes(app, db);
 
   app.setNotFoundHandler((req, reply) => {
-    if (req.url.startsWith('/api/') || req.method !== 'GET' || !webRoot) {
+    const isFile = /\.[a-z0-9]{2,5}$/i.test(req.url.split('?')[0] ?? '');
+    if (
+      req.url.startsWith('/api/') ||
+      isFile ||
+      (req.method !== 'GET' && req.method !== 'HEAD') ||
+      !webRoot
+    ) {
       return reply.code(404).send({ error: 'not_found', message: 'Not found' });
     }
     return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
@@ -107,9 +123,14 @@ export async function buildApp(db: Db, env: Env): Promise<FastifyInstance> {
   if (webRoot && existsSync(webRoot)) {
     await app.register(fastifyStatic, {
       root: webRoot,
-      wildcard: false,
       setHeaders(reply, file) {
-        const res = reply as unknown as { setHeader(k: string, v: string): void };
+        const r = reply as unknown as {
+          setHeader?: (k: string, v: string) => void;
+          header?: (k: string, v: string) => void;
+        };
+        const res = {
+          setHeader: (k: string, v: string) => (r.setHeader ? r.setHeader(k, v) : r.header?.(k, v)),
+        };
         if (file.includes(`${path.sep}assets${path.sep}`)) {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else {

@@ -14,7 +14,12 @@ const schema = z.object({
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   /** Number of proxies in front (Cloudflare + Render = 2). */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
-  SESSION_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
+  SESSION_HOURS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .default(12),
   /** Folder with the built web app to serve; empty to serve the API only. */
   WEB_DIST: z.string().default(''),
   /** Log-in attempts allowed per IP per minute. */
@@ -32,6 +37,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return {
     ...env,
     cookieSecure:
-      env.COOKIE_SECURE !== undefined ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
+      env.COOKIE_SECURE !== undefined
+        ? env.COOKIE_SECURE === 'true'
+        : env.NODE_ENV === 'production',
   };
 }

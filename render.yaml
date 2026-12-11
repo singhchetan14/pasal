@@ -1,0 +1,35 @@
+# Render Blueprint for Pasal (Dashboard > New > Blueprint, pick this repo).
+# One free web service serves the API and the web app. The database is Neon Postgres.
+# A Cloudflare Worker (deploy/cloudflare/worker.js) puts it on pasal.chetansingh.com.np.
+services:
+  - type: web
+    name: pasal
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: NODE_ENV
+        value: production
+      - key: WEB_DIST
+        value: ../web/dist
+      - key: DATABASE_SSL
+        value: 'true'
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: TRUST_PROXY_HOPS
+        value: '2'
+      - key: AUTO_MIGRATE
+        value: 'true'
+      # Adds the demo shop to an empty database. Set to false for a real shop.
+      - key: SEED_DEMO
+        value: 'true'
+      # Asked for when the Blueprint is created:
+      - key: DATABASE_URL # Neon connection string
+        sync: false

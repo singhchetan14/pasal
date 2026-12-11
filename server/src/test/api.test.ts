@@ -46,13 +46,20 @@ describe('log in with PIN', () => {
     expect(fifth.statusCode).toBe(401);
     const right = await send('2580');
     expect(right.statusCode).toBe(423);
-    await ctx.db.query('UPDATE staff SET failed_pins = 0, locked_until = NULL WHERE id = $1', [ctx.staff.Sunil]);
+    await ctx.db.query('UPDATE staff SET failed_pins = 0, locked_until = NULL WHERE id = $1', [
+      ctx.staff.Sunil,
+    ]);
   });
 
   it('refuses requests without a session or without the app header', async () => {
     expect((await ctx.app.inject({ url: '/api/me' })).statusCode).toBe(401);
     const cookie = await login(ctx, 'Ram');
-    const r = await ctx.app.inject({ method: 'POST', url: '/api/customers', headers: { cookie }, payload: { name: 'X' } });
+    const r = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/customers',
+      headers: { cookie },
+      payload: { name: 'X' },
+    });
     expect(r.statusCode).toBe(403);
   });
 });
@@ -62,7 +69,9 @@ describe('roles', () => {
     const cashier = client(ctx, await login(ctx, 'Anita'));
     expect((await cashier.get('/api/home')).status).toBe(403);
     expect((await cashier.get('/api/staff')).status).toBe(403);
-    expect((await cashier.post('/api/stock/corrections', { note: 'x', counts: [] })).status).toBe(403);
+    expect((await cashier.post('/api/stock/corrections', { note: 'x', counts: [] })).status).toBe(
+      403,
+    );
     expect((await cashier.get('/api/shift')).status).toBe(200);
     const me = await cashier.get('/api/me');
     expect(me.body.permissions).toEqual(['sell', 'cashdown']);
@@ -91,7 +100,10 @@ describe('selling', () => {
     expect(r.body.vat).toBe(39690); // Rs 396.90 from the design
     expect(r.body.change).toBe(155000);
     expect((await variant(ctx.db, 'Everyday Runner', 'Black', '42')).on_hand).toBe(3);
-    const m = await ctx.db.query('SELECT delta, before_qty, after_qty, kind FROM stock_moves WHERE sale_id = $1', [r.body.id]);
+    const m = await ctx.db.query(
+      'SELECT delta, before_qty, after_qty, kind FROM stock_moves WHERE sale_id = $1',
+      [r.body.id],
+    );
     expect(m.rows).toEqual([{ delta: -1, before_qty: 4, after_qty: 3, kind: 'sale' }]);
   });
 
@@ -101,14 +113,19 @@ describe('selling', () => {
     const cashier = client(ctx, await login(ctx, 'Anita'));
     const before = await ctx.db.query('SELECT count(*)::int AS n FROM sales');
     const r = await cashier.post('/api/sales', {
-      lines: [{ variantId: other.id, quantity: 1 }, { variantId: v.id, quantity: 2 }],
+      lines: [
+        { variantId: other.id, quantity: 1 },
+        { variantId: v.id, quantity: 2 },
+      ],
       method: 'esewa',
       idempotencyKey: randomUUID(),
     });
     expect(r.status).toBe(409);
     expect(r.body.message).toContain('Only 1 left');
     expect((await variant(ctx.db, 'Chelsea Boot', 'Tan', '42')).on_hand).toBe(3);
-    expect((await ctx.db.query('SELECT count(*)::int AS n FROM sales')).rows[0].n).toBe(before.rows[0].n);
+    expect((await ctx.db.query('SELECT count(*)::int AS n FROM sales')).rows[0].n).toBe(
+      before.rows[0].n,
+    );
   });
 
   it('two tills selling the last pair: exactly one wins', async () => {
@@ -116,7 +133,11 @@ describe('selling', () => {
     const a = client(ctx, await login(ctx, 'Anita'));
     const b = client(ctx, await login(ctx, 'Sunil'));
     const sale = (c: typeof a) =>
-      c.post('/api/sales', { lines: [{ variantId: v.id, quantity: 1 }], method: 'card', idempotencyKey: randomUUID() });
+      c.post('/api/sales', {
+        lines: [{ variantId: v.id, quantity: 1 }],
+        method: 'card',
+        idempotencyKey: randomUUID(),
+      });
     const results = await Promise.all([sale(a), sale(b)]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     expect((await variant(ctx.db, 'Leather Oxford', 'Brown', '42')).on_hand).toBe(0);
@@ -126,7 +147,11 @@ describe('selling', () => {
     const v = await ensureStock('Polo Shirt', 'Navy', 'M', 5);
     const c = client(ctx, await login(ctx, 'Anita'));
     const key = randomUUID();
-    const body = { lines: [{ variantId: v.id, quantity: 1 }], method: 'fonepay', idempotencyKey: key };
+    const body = {
+      lines: [{ variantId: v.id, quantity: 1 }],
+      method: 'fonepay',
+      idempotencyKey: key,
+    };
     const r1 = await c.post('/api/sales', body);
     const r2 = await c.post('/api/sales', body);
     expect(r2.body.bill_no).toBe(r1.body.bill_no);
@@ -137,13 +162,30 @@ describe('selling', () => {
     const v = await ensureStock('Polo Shirt', 'White', 'L', 5);
     const c = client(ctx, await login(ctx, 'Anita'));
     const base = { lines: [{ variantId: v.id, quantity: 1 }], method: 'card' };
-    expect((await c.post('/api/sales', { ...base, discount: 10000, idempotencyKey: randomUUID() })).status).toBe(200);
-    const no = await c.post('/api/sales', { ...base, discount: 20000, idempotencyKey: randomUUID() });
+    expect(
+      (await c.post('/api/sales', { ...base, discount: 10000, idempotencyKey: randomUUID() }))
+        .status,
+    ).toBe(200);
+    const no = await c.post('/api/sales', {
+      ...base,
+      discount: 20000,
+      idempotencyKey: randomUUID(),
+    });
     expect(no.status).toBe(403);
     expect(no.body.error).toBe('needs_approval');
-    const wrong = await c.post('/api/sales', { ...base, discount: 20000, approval: { staffId: ctx.staff.Mina, pin: '9999' }, idempotencyKey: randomUUID() });
+    const wrong = await c.post('/api/sales', {
+      ...base,
+      discount: 20000,
+      approval: { staffId: ctx.staff.Mina, pin: '9999' },
+      idempotencyKey: randomUUID(),
+    });
     expect(wrong.status).toBe(401);
-    const ok = await c.post('/api/sales', { ...base, discount: 20000, approval: { staffId: ctx.staff.Mina, pin: '1357' }, idempotencyKey: randomUUID() });
+    const ok = await c.post('/api/sales', {
+      ...base,
+      discount: 20000,
+      approval: { staffId: ctx.staff.Mina, pin: '1357' },
+      idempotencyKey: randomUUID(),
+    });
     expect(ok.status).toBe(200);
     expect(ok.body.discount_approved_by).toBe('Mina Rai');
     await ctx.db.query('UPDATE staff SET failed_pins = 0 WHERE id = $1', [ctx.staff.Mina]);
@@ -156,8 +198,12 @@ describe('returns and exchanges (bill #1012 from the design)', () => {
     const bill = await cashier.get('/api/sales/lookup?bill=%231012');
     expect(bill.status).toBe(200);
     expect(bill.body.total).toBe(720000);
-    const runner = bill.body.lines.find((l: { product: string }) => l.product === 'Everyday Runner');
-    const tee = bill.body.lines.find((l: { product: string }) => l.product === 'Cotton Crew T-shirt');
+    const runner = bill.body.lines.find(
+      (l: { product: string }) => l.product === 'Everyday Runner',
+    );
+    const tee = bill.body.lines.find(
+      (l: { product: string }) => l.product === 'Cotton Crew T-shirt',
+    );
     expect(runner.next_unit_refund).toBe(335676);
     expect(tee.next_unit_refund).toBe(72973);
     const eu43 = await ensureStock('Everyday Runner', 'Black', '43', 2);
@@ -177,20 +223,31 @@ describe('returns and exchanges (bill #1012 from the design)', () => {
     };
     // A cashier needs a manager or admin to approve.
     expect((await cashier.post('/api/returns', body)).status).toBe(403);
-    const r = await cashier.post('/api/returns', { ...body, approval: { staffId: ctx.staff.Ram, pin: '2468' } });
+    const r = await cashier.post('/api/returns', {
+      ...body,
+      approval: { staffId: ctx.staff.Ram, pin: '2468' },
+    });
     expect(r.status).toBe(200);
     // Same price exchange: Rs 3,356.76 back, Rs 3,450 given. Customer pays the difference.
     expect(r.body.returned_value).toBe(335676 + 72973);
     expect(r.body.given_value).toBe(345000);
     expect(r.body.balance).toBe(335676 + 72973 - 345000);
     expect(r.body.approved_by).toBe('Ram Shrestha');
-    expect((await variant(ctx.db, 'Everyday Runner', 'Black', '43')).on_hand).toBe(eu43.on_hand - 1);
-    expect((await variant(ctx.db, 'Everyday Runner', 'Black', '42')).on_hand).toBe(eu42.on_hand + 1);
-    expect((await variant(ctx.db, 'Cotton Crew T-shirt', 'White', 'L')).on_hand).toBe(teeV.on_hand + 1);
+    expect((await variant(ctx.db, 'Everyday Runner', 'Black', '43')).on_hand).toBe(
+      eu43.on_hand - 1,
+    );
+    expect((await variant(ctx.db, 'Everyday Runner', 'Black', '42')).on_hand).toBe(
+      eu42.on_hand + 1,
+    );
+    expect((await variant(ctx.db, 'Cotton Crew T-shirt', 'White', 'L')).on_hand).toBe(
+      teeV.on_hand + 1,
+    );
 
     // The second T-shirt also refunds Rs 729.73, and nothing more can come back after that.
     const again = await cashier.get('/api/sales/lookup?bill=1012');
-    const tee2 = again.body.lines.find((l: { product: string }) => l.product === 'Cotton Crew T-shirt');
+    const tee2 = again.body.lines.find(
+      (l: { product: string }) => l.product === 'Cotton Crew T-shirt',
+    );
     expect(tee2.next_unit_refund).toBe(72973);
     const admin = client(ctx, await login(ctx, 'Ram'));
     const r2 = await admin.post('/api/returns', {
@@ -217,7 +274,10 @@ describe('stock', () => {
     const a = await variant(ctx.db, 'Track Pants', 'Black', 'M');
     const bad = await admin.post('/api/stock/receipts', {
       receivedOn: '2026-12-11',
-      lines: [{ variantId: a.id, quantity: 5 }, { variantId: randomUUID(), quantity: 1 }],
+      lines: [
+        { variantId: a.id, quantity: 5 },
+        { variantId: randomUUID(), quantity: 1 },
+      ],
     });
     expect(bad.status).toBe(404);
     expect((await variant(ctx.db, 'Track Pants', 'Black', 'M')).on_hand).toBe(a.on_hand);
@@ -242,9 +302,15 @@ describe('stock', () => {
   });
 
   it('history can never be edited, and stock cannot change outside the ledger', async () => {
-    await expect(ctx.db.query('UPDATE stock_moves SET delta = 5 WHERE id = 1')).rejects.toThrow(/append-only/);
-    await expect(ctx.db.query('DELETE FROM stock_moves WHERE id = 1')).rejects.toThrow(/append-only/);
-    await expect(ctx.db.query('UPDATE variants SET on_hand = on_hand + 1')).rejects.toThrow(/ledger/);
+    await expect(ctx.db.query('UPDATE stock_moves SET delta = 5 WHERE id = 1')).rejects.toThrow(
+      /append-only/,
+    );
+    await expect(ctx.db.query('DELETE FROM stock_moves WHERE id = 1')).rejects.toThrow(
+      /append-only/,
+    );
+    await expect(ctx.db.query('UPDATE variants SET on_hand = on_hand + 1')).rejects.toThrow(
+      /ledger/,
+    );
     const drift = await ctx.db.query('SELECT * FROM stock_drift');
     expect(drift.rows).toEqual([]);
   });
@@ -260,12 +326,20 @@ describe('cash down', () => {
     const notes = { '100000': Math.floor(d.expected / 100000) };
     const rest = d.expected - notes['100000'] * 100000;
     const short = await cashier.post('/api/shift/close', {
-      shiftId: d.shiftId, notes, coins: Math.max(0, rest - 2000), handedTo: ctx.staff.Ram, keepForNext: 500000,
+      shiftId: d.shiftId,
+      notes,
+      coins: Math.max(0, rest - 2000),
+      handedTo: ctx.staff.Ram,
+      keepForNext: 500000,
     });
     expect(short.status).toBe(rest >= 2000 ? 400 : 200);
     if (short.status === 400) {
       const ok = await cashier.post('/api/shift/close', {
-        shiftId: d.shiftId, notes, coins: rest - 27, handedTo: ctx.staff.Ram, keepForNext: 500000,
+        shiftId: d.shiftId,
+        notes,
+        coins: rest - 27,
+        handedTo: ctx.staff.Ram,
+        keepForNext: 500000,
       });
       expect(ok.status).toBe(200);
       expect(ok.body.diff).toBe(-27);
@@ -279,12 +353,23 @@ describe('cash down', () => {
 describe('staff', () => {
   it('admin adds a cashier who can then log in; weak PINs are refused', async () => {
     const admin = client(ctx, await login(ctx, 'Ram'));
-    expect((await admin.post('/api/staff', { name: 'Sabina Malla', role: 'cashier', pin: '1234' })).status).toBe(400);
-    const r = await admin.post('/api/staff', { name: 'Sabina Malla', phone: '9861-018452', role: 'cashier', pin: '4826' });
+    expect(
+      (await admin.post('/api/staff', { name: 'Sabina Malla', role: 'cashier', pin: '1234' }))
+        .status,
+    ).toBe(400);
+    const r = await admin.post('/api/staff', {
+      name: 'Sabina Malla',
+      phone: '9861-018452',
+      role: 'cashier',
+      pin: '4826',
+    });
     expect(r.status).toBe(200);
     expect(r.body.phone).toBe('9861018452');
     const res = await ctx.app.inject({
-      method: 'POST', url: '/api/auth/login', headers: { 'x-pasal': '1' }, payload: { staffId: r.body.id, pin: '4826' },
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'x-pasal': '1' },
+      payload: { staffId: r.body.id, pin: '4826' },
     });
     expect(res.statusCode).toBe(200);
   });

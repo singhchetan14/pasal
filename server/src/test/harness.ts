@@ -5,7 +5,8 @@ import { migrate } from '../migrate.js';
 import { buildApp } from '../app.js';
 import { seedIfEmpty, DEMO_PINS } from '../seed.js';
 
-export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://pasal:pasal@localhost:5432/pasal_test';
+export const TEST_DB =
+  process.env.TEST_DATABASE_URL ?? 'postgres://pasal:pasal@localhost:5432/pasal_test';
 
 export interface Ctx {
   db: Db;
@@ -18,7 +19,10 @@ export async function setup(): Promise<Ctx> {
   await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrate(db, () => undefined);
   await seedIfEmpty(db, () => undefined);
-  const app = await buildApp(db, loadEnv({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, LOGIN_RATE_LIMIT: '10000' }));
+  const app = await buildApp(
+    db,
+    loadEnv({ NODE_ENV: 'test', DATABASE_URL: TEST_DB, LOGIN_RATE_LIMIT: '10000' }),
+  );
   const r = await db.query<{ id: string; name: string }>('SELECT id, name FROM staff');
   const staff = Object.fromEntries(r.rows.map((s) => [s.name.split(' ')[0]!, s.id]));
   return { db, app, staff };

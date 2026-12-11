@@ -17,9 +17,21 @@ export const DEMO_PINS = { Ram: '2468', Mina: '1357', Anita: '1470', Sunil: '258
 
 const SHOES: [string, number, number, string[], string[]][] = [
   // name, price (Rs), cost (Rs), colours, sizes
-  ['Everyday Runner', 3450, 2400, ['Black', 'White', 'Navy'], ['38', '39', '40', '41', '42', '43', '44']],
+  [
+    'Everyday Runner',
+    3450,
+    2400,
+    ['Black', 'White', 'Navy'],
+    ['38', '39', '40', '41', '42', '43', '44'],
+  ],
   ['Trail Runner Pro', 4950, 3500, ['Grey', 'Olive'], ['39', '40', '41', '42', '43', '44']],
-  ['Classic Canvas Low', 1850, 1100, ['White', 'Red', 'Black'], ['36', '37', '38', '39', '40', '41', '42', '43']],
+  [
+    'Classic Canvas Low',
+    1850,
+    1100,
+    ['White', 'Red', 'Black'],
+    ['36', '37', '38', '39', '40', '41', '42', '43'],
+  ],
   ['Leather Oxford', 5800, 4100, ['Black', 'Brown'], ['39', '40', '41', '42', '43', '44']],
   ['Chelsea Boot', 6500, 4600, ['Tan', 'Black'], ['39', '40', '41', '42', '43', '44']],
   ['Slip-on Loafer', 3200, 2200, ['Brown', 'Navy'], ['39', '40', '41', '42', '43']],
@@ -111,13 +123,30 @@ function rng(seed: number) {
 function npt(daysAgo: number, hh: number, mm: number): Date {
   const now = new Date();
   const nepal = new Date(now.getTime() + 345 * 60000);
-  const day = Date.UTC(nepal.getUTCFullYear(), nepal.getUTCMonth(), nepal.getUTCDate() - daysAgo, hh, mm);
+  const day = Date.UTC(
+    nepal.getUTCFullYear(),
+    nepal.getUTCMonth(),
+    nepal.getUTCDate() - daysAgo,
+    hh,
+    mm,
+  );
   return new Date(day - 345 * 60000);
 }
 
-interface V { id: string; product: string; colour: string; size: string; price: number; cost: number; final: number }
+interface V {
+  id: string;
+  product: string;
+  colour: string;
+  size: string;
+  price: number;
+  cost: number;
+  final: number;
+}
 
-export async function seedIfEmpty(db: Db, log: (m: string) => void = console.log): Promise<boolean> {
+export async function seedIfEmpty(
+  db: Db,
+  log: (m: string) => void = console.log,
+): Promise<boolean> {
   const has = await db.query('SELECT 1 FROM staff LIMIT 1');
   if (has.rows[0]) return false;
   await tx(db, (c) => seed(c));
@@ -127,7 +156,7 @@ export async function seedIfEmpty(db: Db, log: (m: string) => void = console.log
 
 async function seed(c: Tx): Promise<void> {
   const rand = rng(2083);
-  const pick = <T,>(a: T[]): T => a[Math.floor(rand() * a.length)]!;
+  const pick = <T>(a: T[]): T => a[Math.floor(rand() * a.length)]!;
 
   await c.query(
     `INSERT INTO shop (id, name, tagline, address, opening_cash, return_days)
@@ -144,11 +173,20 @@ async function seed(c: Tx): Promise<void> {
     ['Bimal', 'Bimal Karki', 'cashier', '9860117730', false],
   ];
   for (const [key, name, role, phone, active] of people) {
-    const pin = process.env[`SEED_PIN_${key.toUpperCase()}`] ?? DEMO_PINS[key as keyof typeof DEMO_PINS];
+    const pin =
+      process.env[`SEED_PIN_${key.toUpperCase()}`] ?? DEMO_PINS[key as keyof typeof DEMO_PINS];
     const r = await c.query<{ id: string }>(
       `INSERT INTO staff (name, role, phone, pin_hash, active, created_at, last_active_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [name, role, phone, await hashPin(pin), active, npt(30, 9, 0), active ? npt(0, 9, 0) : npt(39, 17, 0)],
+      [
+        name,
+        role,
+        phone,
+        await hashPin(pin),
+        active,
+        npt(30, 9, 0),
+        active ? npt(0, 9, 0) : npt(39, 17, 0),
+      ],
     );
     staff[key] = r.rows[0]!.id;
   }
@@ -175,7 +213,10 @@ async function seed(c: Tx): Promise<void> {
       price: price * 100,
       cost: cost * 100,
     });
-    await c.query("UPDATE products SET created_at = $2, updated_at = $2 WHERE id = $1", [id, npt(23, 10, 0)]);
+    await c.query('UPDATE products SET created_at = $2, updated_at = $2 WHERE id = $1', [
+      id,
+      npt(23, 10, 0),
+    ]);
     const vs = await c.query<{ id: string; colour: string; size: string }>(
       `SELECT v.id, co.name AS colour, v.size FROM variants v JOIN colours co ON co.id = v.colour_id
         WHERE v.product_id = $1 ORDER BY co.position, v.size`,
@@ -190,9 +231,24 @@ async function seed(c: Tx): Promise<void> {
       else if (name === 'Hooded Sweatshirt' && v.colour === 'Navy' && v.size === 'XXL') final = 2;
       else {
         const r = rand();
-        final = r < 0.015 ? 0 : r < 0.12 ? 1 + Math.floor(rand() * 2) : kind === 'shoes' ? 3 + Math.floor(rand() * 5) : 4 + Math.floor(rand() * 9);
+        final =
+          r < 0.015
+            ? 0
+            : r < 0.12
+              ? 1 + Math.floor(rand() * 2)
+              : kind === 'shoes'
+                ? 3 + Math.floor(rand() * 5)
+                : 4 + Math.floor(rand() * 9);
       }
-      variants.push({ id: v.id, product: name, colour: v.colour, size: v.size, price: price * 100, cost: cost * 100, final });
+      variants.push({
+        id: v.id,
+        product: name,
+        colour: v.colour,
+        size: v.size,
+        price: price * 100,
+        cost: cost * 100,
+        final,
+      });
     }
   }
   const byName = (p: string, colour: string, size: string) =>
@@ -209,7 +265,14 @@ async function seed(c: Tx): Promise<void> {
   }
 
   // Plan three weeks of bills (day 22 ago … today). Bill #1012 is Sita's from the design.
-  type Bill = { at: Date; staff: string; customer: string | null; lines: { v: V; q: number }[]; discount: number; method: 'cash' | 'esewa' | 'fonepay' | 'card' };
+  type Bill = {
+    at: Date;
+    staff: string;
+    customer: string | null;
+    lines: { v: V; q: number }[];
+    discount: number;
+    method: 'cash' | 'esewa' | 'fonepay' | 'card';
+  };
   const bills: Bill[] = [];
   const cashiers = ['Anita', 'Sunil'];
   const sellable = variants.filter((v) => v.product !== 'Everyday Runner' || v.final > 0);
@@ -218,7 +281,8 @@ async function seed(c: Tx): Promise<void> {
     const lines: { v: V; q: number }[] = [];
     for (let i = 0; i < n; i++) {
       const v = pick(sellable);
-      if (!lines.some((l) => l.v.id === v.id)) lines.push({ v, q: v.price < 100000 && rand() < 0.3 ? 2 : 1 });
+      if (!lines.some((l) => l.v.id === v.id))
+        lines.push({ v, q: v.price < 100000 && rand() < 0.3 ? 2 : 1 });
     }
     const m = rand();
     bills.push({
@@ -243,7 +307,8 @@ async function seed(c: Tx): Promise<void> {
     discount: 20000,
     method: 'cash',
   });
-  for (let d = 7; d >= 1; d--) for (let i = 0; i < 4 + (d % 2); i++) addRandom(d, 10 + i * 2, (d * 13 + i * 7) % 60);
+  for (let d = 7; d >= 1; d--)
+    for (let i = 0; i < 4 + (d % 2); i++) addRandom(d, 10 + i * 2, (d * 13 + i * 7) % 60);
   // Today: bills spread over the last few hours, never in the future.
   const now = Date.now();
   for (let i = 6; i >= 1; i--) {
@@ -290,7 +355,17 @@ async function seed(c: Tx): Promise<void> {
         await applyMoves(
           c,
           ram,
-          lines.filter((l) => l.q > 0).map((l) => ({ variantId: l.v.id, delta: l.q, kind: 'stock_in' as const, receiptId: r.rows[0]!.id, unitCost: l.v.cost, note: ref, at })),
+          lines
+            .filter((l) => l.q > 0)
+            .map((l) => ({
+              variantId: l.v.id,
+              delta: l.q,
+              kind: 'stock_in' as const,
+              receiptId: r.rows[0]!.id,
+              unitCost: l.v.cost,
+              note: ref,
+              at,
+            })),
         );
       },
     });
@@ -298,10 +373,18 @@ async function seed(c: Tx): Promise<void> {
     npt(23, 9, 15),
     'Opening stock',
     'Counted when we started using Pasal',
-    variants.map((v) => ({ v, q: v.final + (sold.get(v.id) ?? 0) - plan.get(v.id)!.reduce((a, b) => a + b, 0) })),
+    variants.map((v) => ({
+      v,
+      q: v.final + (sold.get(v.id) ?? 0) - plan.get(v.id)!.reduce((a, b) => a + b, 0),
+    })),
   );
   topUps.forEach((t, i) =>
-    receipt(npt(t.daysAgo, 9, 30), t.ref, t.note, variants.map((v) => ({ v, q: plan.get(v.id)![i]! }))),
+    receipt(
+      npt(t.daysAgo, 9, 30),
+      t.ref,
+      t.note,
+      variants.map((v) => ({ v, q: plan.get(v.id)![i]! })),
+    ),
   );
 
   // One drawer shift per day: opened by the first bill, closed at 6 PM with an exact count.
@@ -339,28 +422,62 @@ async function seed(c: Tx): Promise<void> {
           if (openKey) await closeShift(openKey, shiftFor.get(openKey)!);
           openKey = key;
           const r = await c.query<{ id: string }>(
-            "INSERT INTO shifts (staff_id, opening_cash, opened_at) VALUES ($1, 500000, $2) RETURNING id",
+            'INSERT INTO shifts (staff_id, opening_cash, opened_at) VALUES ($1, 500000, $2) RETURNING id',
             [b.staff, new Date(b.at.getTime() - 60 * 60000)],
           );
           shiftId = r.rows[0]!.id;
           shiftFor.set(key, shiftId);
         }
-        const bill = computeBill(b.lines.map((l) => ({ quantity: l.q, unitPrice: l.v.price })), b.discount);
+        const bill = computeBill(
+          b.lines.map((l) => ({ quantity: l.q, unitPrice: l.v.price })),
+          b.discount,
+        );
         const cashReceived = b.method === 'cash' ? Math.ceil(bill.total / 50000) * 50000 : null;
         const s = await c.query<{ id: string }>(
           `INSERT INTO sales (customer_id, staff_id, shift_id, subtotal, discount, total, vat, method, cash_received, discount_approved_by, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-          [b.customer, b.staff, shiftId, bill.subtotal, bill.discount, bill.total, bill.vat, b.method, cashReceived, b.discount > 10000 ? ram : null, b.at],
+          [
+            b.customer,
+            b.staff,
+            shiftId,
+            bill.subtotal,
+            bill.discount,
+            bill.total,
+            bill.vat,
+            b.method,
+            cashReceived,
+            b.discount > 10000 ? ram : null,
+            b.at,
+          ],
         );
         let n = 1;
         for (const [i, l] of bill.lines.entries()) {
           await c.query(
             `INSERT INTO sale_lines (sale_id, line_no, variant_id, quantity, unit_price, gross, discount_share, net)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            [s.rows[0]!.id, n++, b.lines[i]!.v.id, l.quantity, l.unitPrice, l.gross, l.discountShare, l.net],
+            [
+              s.rows[0]!.id,
+              n++,
+              b.lines[i]!.v.id,
+              l.quantity,
+              l.unitPrice,
+              l.gross,
+              l.discountShare,
+              l.net,
+            ],
           );
         }
-        await applyMoves(c, b.staff, b.lines.map((l) => ({ variantId: l.v.id, delta: -l.q, kind: 'sale' as const, saleId: s.rows[0]!.id, at: b.at })));
+        await applyMoves(
+          c,
+          b.staff,
+          b.lines.map((l) => ({
+            variantId: l.v.id,
+            delta: -l.q,
+            kind: 'sale' as const,
+            saleId: s.rows[0]!.id,
+            at: b.at,
+          })),
+        );
       },
     });
   }
@@ -370,7 +487,10 @@ async function seed(c: Tx): Promise<void> {
   if (openKey && openKey !== dayKey(new Date())) await closeShift(openKey, shiftFor.get(openKey)!);
 
   // Staff who are "on shift" today.
-  for (const [k, hh] of [['Anita', 9], ['Sunil', 12]] as const) {
+  for (const [k, hh] of [
+    ['Anita', 9],
+    ['Sunil', 12],
+  ] as const) {
     await c.query(
       `INSERT INTO sessions (token_hash, staff_id, created_at, expires_at, last_seen_at)
        VALUES (encode(sha256(gen_random_uuid()::text::bytea), 'hex'), $1, LEAST($2, now()), now() + interval '8 hours', now())`,

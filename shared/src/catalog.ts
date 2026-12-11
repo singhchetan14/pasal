@@ -1,7 +1,19 @@
 export const KINDS = ['shoes', 'clothing'] as const;
 export type Kind = (typeof KINDS)[number];
 
-export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'] as const;
+export const SHOE_SIZES = [
+  '36',
+  '37',
+  '38',
+  '39',
+  '40',
+  '41',
+  '42',
+  '43',
+  '44',
+  '45',
+  '46',
+] as const;
 export const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 
 export function allSizes(kind: Kind): readonly string[] {

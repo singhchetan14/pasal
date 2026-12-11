@@ -15,7 +15,9 @@ export async function migrate(db: Db, log: (m: string) => void = console.log): P
       'CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())',
     );
     const done = new Set(
-      (await c.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map((r) => r.name),
+      (await c.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map(
+        (r) => r.name,
+      ),
     );
     const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
     for (const f of files) {

@@ -123,7 +123,8 @@ export function peopleRoutes(app: FastifyInstance, db: Db) {
       await audit(db, staff.id, 'create', 'customer', r.rows[0].id, { name: input.name });
       return r.rows[0];
     } catch (e) {
-      if ((e as { code?: string }).code === '23505') throw conflict('A customer with this phone already exists');
+      if ((e as { code?: string }).code === '23505')
+        throw conflict('A customer with this phone already exists');
       throw e;
     }
   });
@@ -132,16 +133,25 @@ export function peopleRoutes(app: FastifyInstance, db: Db) {
     const staff = requirePerm(req, 'customers');
     const { id } = parse(z.object({ id: uuid }), req.params);
     const input = parse(customerIn.partial(), req.body);
-    const r = await db.query(
-      `UPDATE customers SET name = COALESCE($2, name),
+    const r = await db
+      .query(
+        `UPDATE customers SET name = COALESCE($2, name),
          phone = CASE WHEN $3::boolean THEN $4 ELSE phone END,
          area = COALESCE($5, area), note = COALESCE($6, note)
        WHERE id = $1 RETURNING id`,
-      [id, input.name ?? null, input.phone !== undefined, input.phone ?? null, input.area ?? null, input.note ?? null],
-    ).catch((e) => {
-      if (e.code === '23505') throw conflict('A customer with this phone already exists');
-      throw e;
-    });
+        [
+          id,
+          input.name ?? null,
+          input.phone !== undefined,
+          input.phone ?? null,
+          input.area ?? null,
+          input.note ?? null,
+        ],
+      )
+      .catch((e) => {
+        if (e.code === '23505') throw conflict('A customer with this phone already exists');
+        throw e;
+      });
     if (!r.rows[0]) throw notFound('Customer');
     await audit(db, staff.id, 'update', 'customer', id, input);
     return { ok: true };
@@ -163,12 +173,16 @@ export function peopleRoutes(app: FastifyInstance, db: Db) {
   app.post('/api/staff', async (req) => {
     const admin = requirePerm(req, 'staff');
     const input = parse(staffIn, req.body);
-    if (isWeakPin(input.pin)) throw badRequest('Choose a PIN that is harder to guess than 1234 or 0000');
+    if (isWeakPin(input.pin))
+      throw badRequest('Choose a PIN that is harder to guess than 1234 or 0000');
     const r = await db.query(
       'INSERT INTO staff (name, phone, role, pin_hash) VALUES ($1, $2, $3, $4) RETURNING id, name, role, phone',
       [input.name, input.phone ?? null, input.role, await hashPin(input.pin)],
     );
-    await audit(db, admin.id, 'create', 'staff', r.rows[0].id, { name: input.name, role: input.role });
+    await audit(db, admin.id, 'create', 'staff', r.rows[0].id, {
+      name: input.name,
+      role: input.role,
+    });
     return r.rows[0];
   });
 
@@ -176,7 +190,8 @@ export function peopleRoutes(app: FastifyInstance, db: Db) {
     const admin = requirePerm(req, 'staff');
     const { id } = parse(z.object({ id: uuid }), req.params);
     const input = parse(staffPatch, req.body);
-    if (input.pin && isWeakPin(input.pin)) throw badRequest('Choose a PIN that is harder to guess than 1234 or 0000');
+    if (input.pin && isWeakPin(input.pin))
+      throw badRequest('Choose a PIN that is harder to guess than 1234 or 0000');
     await tx(db, async (c) => {
       const cur = await c.query('SELECT role, active FROM staff WHERE id = $1 FOR UPDATE', [id]);
       if (!cur.rows[0]) throw notFound('Employee');
@@ -207,9 +222,15 @@ export function peopleRoutes(app: FastifyInstance, db: Db) {
       );
       // Role change or deactivation logs them out everywhere.
       if (input.role || input.active === false || input.pin) {
-        await c.query('DELETE FROM sessions WHERE staff_id = $1 AND staff_id <> $2', [id, admin.id]);
+        await c.query('DELETE FROM sessions WHERE staff_id = $1 AND staff_id <> $2', [
+          id,
+          admin.id,
+        ]);
       }
-      await audit(c, admin.id, 'update', 'staff', id, { ...input, pin: input.pin ? 'changed' : undefined });
+      await audit(c, admin.id, 'update', 'staff', id, {
+        ...input,
+        pin: input.pin ? 'changed' : undefined,
+      });
     });
     return { ok: true };
   });
@@ -232,7 +253,14 @@ export function peopleRoutes(app: FastifyInstance, db: Db) {
     await db.query(
       `UPDATE shop SET name = COALESCE($1, name), tagline = COALESCE($2, tagline), address = COALESCE($3, address),
          pan = COALESCE($4, pan), opening_cash = COALESCE($5, opening_cash), return_days = COALESCE($6, return_days) WHERE id = 1`,
-      [input.name ?? null, input.tagline ?? null, input.address ?? null, input.pan ?? null, input.opening_cash ?? null, input.return_days ?? null],
+      [
+        input.name ?? null,
+        input.tagline ?? null,
+        input.address ?? null,
+        input.pan ?? null,
+        input.opening_cash ?? null,
+        input.return_days ?? null,
+      ],
     );
     await audit(db, admin.id, 'update', 'settings', null, input);
     return { ok: true };

@@ -1,6 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { CASHIER_DISCOUNT_LIMIT, can, computeBill, unitShare, vatFromInclusive } from '@pasal/shared';
+import {
+  CASHIER_DISCOUNT_LIMIT,
+  can,
+  computeBill,
+  unitShare,
+  vatFromInclusive,
+} from '@pasal/shared';
 import { tx, type Db, type Tx } from '../db.js';
 import { approve, me, requirePerm } from '../auth.js';
 import { audit } from '../audit.js';
@@ -70,7 +76,8 @@ export async function saleDetail(db: Db | Tx, id: string) {
   );
   return {
     ...sale,
-    change: sale.method === 'cash' && sale.cash_received != null ? sale.cash_received - sale.total : null,
+    change:
+      sale.method === 'cash' && sale.cash_received != null ? sale.cash_received - sale.total : null,
     lines: lines.rows.map((l) => ({
       ...l,
       // What one more unit would refund, given what has come back already.
@@ -86,7 +93,9 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
     const staff = requirePerm(req, 'sell');
     const input = parse(saleSchema, req.body);
 
-    const repeat = await db.query('SELECT id FROM sales WHERE idempotency_key = $1', [input.idempotencyKey]);
+    const repeat = await db.query('SELECT id FROM sales WHERE idempotency_key = $1', [
+      input.idempotencyKey,
+    ]);
     if (repeat.rows[0]) return saleDetail(db, repeat.rows[0].id);
 
     // Same size listed twice: add them up.
@@ -110,7 +119,8 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
 
       if (input.method === 'cash') {
         if (input.cashReceived == null) throw badRequest('Enter the cash received');
-        if (input.cashReceived < bill.total) throw badRequest('Cash received is less than the total');
+        if (input.cashReceived < bill.total)
+          throw badRequest('Cash received is less than the total');
       }
       if (input.customerId) {
         const cu = await c.query('SELECT 1 FROM customers WHERE id = $1', [input.customerId]);
@@ -140,13 +150,27 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
         await c.query(
           `INSERT INTO sale_lines (sale_id, line_no, variant_id, quantity, unit_price, gross, discount_share, net)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [sale.id, n++, (l as { variantId?: string }).variantId, l.quantity, l.unitPrice, l.gross, l.discountShare, l.net],
+          [
+            sale.id,
+            n++,
+            (l as { variantId?: string }).variantId,
+            l.quantity,
+            l.unitPrice,
+            l.gross,
+            l.discountShare,
+            l.net,
+          ],
         );
       }
       await applyMoves(
         c,
         staff.id,
-        lines.map((l) => ({ variantId: l.variantId, delta: -l.quantity, kind: 'sale' as const, saleId: sale.id })),
+        lines.map((l) => ({
+          variantId: l.variantId,
+          delta: -l.quantity,
+          kind: 'sale' as const,
+          saleId: sale.id,
+        })),
       );
       await audit(c, staff.id, 'sale', 'sale', sale.id, {
         bill: sale.bill_no,
@@ -157,8 +181,13 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
       });
       return sale.id;
     }).catch((e) => {
-      if ((e as { code?: string }).code === '23505' && String((e as Error).message).includes('idempotency')) {
-        return db.query('SELECT id FROM sales WHERE idempotency_key = $1', [input.idempotencyKey]).then((r) => r.rows[0].id as string);
+      if (
+        (e as { code?: string }).code === '23505' &&
+        String((e as Error).message).includes('idempotency')
+      ) {
+        return db
+          .query('SELECT id FROM sales WHERE idempotency_key = $1', [input.idempotencyKey])
+          .then((r) => r.rows[0].id as string);
       }
       throw e;
     });
@@ -197,7 +226,9 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
     const r = await db.query<{ id: string }>('SELECT id FROM sales WHERE bill_no = $1', [n]);
     if (!r.rows[0]) throw notFound(`Bill #${n}`);
     const detail = await saleDetail(db, r.rows[0].id);
-    const shop = await db.query<{ return_days: number }>('SELECT return_days FROM shop WHERE id = 1');
+    const shop = await db.query<{ return_days: number }>(
+      'SELECT return_days FROM shop WHERE id = 1',
+    );
     const days = Math.floor((Date.now() - new Date(detail.created_at).getTime()) / 86400000);
     // Sizes of the same products, for exchanges.
     const productIds = [...new Set(detail.lines.map((l: { product_id: string }) => l.product_id))];
@@ -225,7 +256,9 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
   app.post('/api/returns', async (req) => {
     const staff = requirePerm(req, 'sell');
     const input = parse(returnSchema, req.body);
-    const repeat = await db.query('SELECT id FROM returns WHERE idempotency_key = $1', [input.idempotencyKey]);
+    const repeat = await db.query('SELECT id FROM returns WHERE idempotency_key = $1', [
+      input.idempotencyKey,
+    ]);
     if (repeat.rows[0]) return returnDetail(db, repeat.rows[0].id);
 
     let approvedBy: string | null = null;
@@ -243,11 +276,15 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
       );
       const s = sale.rows[0];
       if (!s) throw notFound('Bill');
-      const shop = await c.query<{ return_days: number }>('SELECT return_days FROM shop WHERE id = 1');
+      const shop = await c.query<{ return_days: number }>(
+        'SELECT return_days FROM shop WHERE id = 1',
+      );
       const days = (Date.now() - s.created_at.getTime()) / 86400000;
       if (days > (shop.rows[0]?.return_days ?? 15) + 1) {
         if (staff.role !== 'admin' && approverRole !== 'admin') {
-          throw forbidden(`Bill #${s.bill_no} is past the return window. Only the admin can take it back.`);
+          throw forbidden(
+            `Bill #${s.bill_no} is past the return window. Only the admin can take it back.`,
+          );
         }
       }
       const lines = await c.query<{
@@ -263,7 +300,13 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
       const byId = new Map(lines.rows.map((l) => [l.id, l]));
       const seen = new Set<string>();
       let returnedValue = 0;
-      const back: { line: (typeof lines.rows)[number]; qty: number; amount: number; mode: string; restock: boolean }[] = [];
+      const back: {
+        line: (typeof lines.rows)[number];
+        qty: number;
+        amount: number;
+        mode: string;
+        restock: boolean;
+      }[] = [];
       for (const r of input.lines) {
         const line = byId.get(r.saleLineId);
         if (!line) throw badRequest('That item is not on this bill');
@@ -277,8 +320,12 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
       }
       // Items given in exchange are charged at today's price.
       const given = new Map<string, number>();
-      for (const g of input.exchange) given.set(g.variantId, (given.get(g.variantId) ?? 0) + g.quantity);
-      const variants = await lockVariants(c, [...given.keys(), ...back.map((b) => b.line.variant_id)]);
+      for (const g of input.exchange)
+        given.set(g.variantId, (given.get(g.variantId) ?? 0) + g.quantity);
+      const variants = await lockVariants(c, [
+        ...given.keys(),
+        ...back.map((b) => b.line.variant_id),
+      ]);
       let givenValue = 0;
       const givenLines = [...given.entries()].map(([variantId, quantity]) => {
         const v = variants.get(variantId)!;
@@ -310,7 +357,10 @@ export function salesRoutes(app: FastifyInstance, db: Db) {
           'INSERT INTO return_lines (return_id, sale_line_id, quantity, amount, restock) VALUES ($1, $2, $3, $4, $5)',
           [r.id, b.line.id, b.qty, b.amount, b.restock],
         );
-        await c.query('UPDATE sale_lines SET returned_qty = returned_qty + $2 WHERE id = $1', [b.line.id, b.qty]);
+        await c.query('UPDATE sale_lines SET returned_qty = returned_qty + $2 WHERE id = $1', [
+          b.line.id,
+          b.qty,
+        ]);
       }
       for (const g of givenLines) {
         await c.query(

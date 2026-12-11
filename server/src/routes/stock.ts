@@ -80,10 +80,41 @@ export function stockRoutes(app: FastifyInstance, db: Db) {
     requirePerm(req, 'reports');
     const q = parse(z.object({ productId: uuid.optional() }), req.query);
     const r = await db.query(HISTORY_SQL, [q.productId ?? null, null, 100000]);
-    const head = ['when', 'what', 'product', 'code', 'colour', 'size', 'change', 'before', 'after', 'bill', 'credit_note', 'reference', 'note', 'by'];
+    const head = [
+      'when',
+      'what',
+      'product',
+      'code',
+      'colour',
+      'size',
+      'change',
+      'before',
+      'after',
+      'bill',
+      'credit_note',
+      'reference',
+      'note',
+      'by',
+    ];
     const lines = r.rows.map((m) =>
-      [m.created_at, m.kind, m.product, m.code, m.colour, m.size, m.delta, m.before_qty, m.after_qty,
-       m.bill_no ?? m.return_bill_no, m.credit_no, m.receipt_ref, m.note, m.staff].map(csvCell).join(','),
+      [
+        m.created_at,
+        m.kind,
+        m.product,
+        m.code,
+        m.colour,
+        m.size,
+        m.delta,
+        m.before_qty,
+        m.after_qty,
+        m.bill_no ?? m.return_bill_no,
+        m.credit_no,
+        m.receipt_ref,
+        m.note,
+        m.staff,
+      ]
+        .map(csvCell)
+        .join(','),
     );
     return reply
       .header('Content-Type', 'text/csv; charset=utf-8')
@@ -121,7 +152,15 @@ export function stockRoutes(app: FastifyInstance, db: Db) {
       const r = await c.query<{ id: string }>(
         `INSERT INTO stock_receipts (received_on, reference, note, staff_id, items, value_at_cost, idempotency_key)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [input.receivedOn, input.reference, input.note, staff.id, items, value, input.idempotencyKey ?? null],
+        [
+          input.receivedOn,
+          input.reference,
+          input.note,
+          staff.id,
+          items,
+          value,
+          input.idempotencyKey ?? null,
+        ],
       );
       const receiptId = r.rows[0]!.id;
       await applyMoves(
@@ -136,7 +175,10 @@ export function stockRoutes(app: FastifyInstance, db: Db) {
           note: input.reference,
         })),
       );
-      await audit(c, staff.id, 'stock_in', 'stock_receipt', receiptId, { items, reference: input.reference });
+      await audit(c, staff.id, 'stock_in', 'stock_receipt', receiptId, {
+        items,
+        reference: input.reference,
+      });
       return { id: receiptId, items };
     });
     return result;
@@ -149,7 +191,10 @@ export function stockRoutes(app: FastifyInstance, db: Db) {
     const changes = input.counts.filter((x) => x.newCount !== x.expectedBefore);
     if (changes.length === 0) throw badRequest('No count was changed');
     return tx(db, async (c) => {
-      await lockVariants(c, changes.map((x) => x.variantId));
+      await lockVariants(
+        c,
+        changes.map((x) => x.variantId),
+      );
       await applyMoves(
         c,
         staff.id,

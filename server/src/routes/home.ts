@@ -97,12 +97,19 @@ export function homeRoutes(app: FastifyInstance, db: Db) {
     }
     if (input.keepForNext > counted) throw badRequest('You cannot keep more than you counted');
     const result = await tx(db, async (c) => {
-      const sh = await c.query('SELECT id FROM shifts WHERE id = $1 AND closed_at IS NULL FOR UPDATE', [input.shiftId]);
+      const sh = await c.query(
+        'SELECT id FROM shifts WHERE id = $1 AND closed_at IS NULL FOR UPDATE',
+        [input.shiftId],
+      );
       if (!sh.rows[0]) throw conflict('This shift is already closed');
-      const taker = await c.query("SELECT name FROM staff WHERE id = $1 AND active AND role IN ('admin', 'manager')", [input.handedTo]);
+      const taker = await c.query(
+        "SELECT name FROM staff WHERE id = $1 AND active AND role IN ('admin', 'manager')",
+        [input.handedTo],
+      );
       if (!taker.rows[0]) throw notFound('Admin or manager');
       const d = await drawerSummary(c);
-      if (d.shiftId !== input.shiftId) throw conflict('The drawer changed. Reload and count again.');
+      if (d.shiftId !== input.shiftId)
+        throw conflict('The drawer changed. Reload and count again.');
       const diff = counted - d.expected;
       if (Math.abs(diff) > CASH_TOLERANCE && input.note.length < 3) {
         throw badRequest('The count is off by more than Rs 10. Add a note to explain it.');
@@ -110,11 +117,31 @@ export function homeRoutes(app: FastifyInstance, db: Db) {
       await c.query(
         `UPDATE shifts SET closed_at = now(), closed_by = $2, expected_cash = $3, counted_cash = $4, denominations = $5,
            handed_to = $6, handed_over = $7, kept_for_next = $8, note = $9 WHERE id = $1`,
-        [input.shiftId, staff.id, d.expected, counted, JSON.stringify({ ...input.notes, coins: input.coins }),
-         input.handedTo, counted - input.keepForNext, input.keepForNext, input.note],
+        [
+          input.shiftId,
+          staff.id,
+          d.expected,
+          counted,
+          JSON.stringify({ ...input.notes, coins: input.coins }),
+          input.handedTo,
+          counted - input.keepForNext,
+          input.keepForNext,
+          input.note,
+        ],
       );
-      await audit(c, staff.id, 'cash_down', 'shift', input.shiftId, { expected: d.expected, counted, diff, handedTo: input.handedTo });
-      return { expected: d.expected, counted, diff, handedOver: counted - input.keepForNext, kept: input.keepForNext };
+      await audit(c, staff.id, 'cash_down', 'shift', input.shiftId, {
+        expected: d.expected,
+        counted,
+        diff,
+        handedTo: input.handedTo,
+      });
+      return {
+        expected: d.expected,
+        counted,
+        diff,
+        handedOver: counted - input.keepForNext,
+        kept: input.keepForNext,
+      };
     });
     if (input.logout) {
       await endSession(db, req.cookies[COOKIE]);

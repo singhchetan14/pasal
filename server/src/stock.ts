@@ -1,7 +1,8 @@
 import type { Tx } from './db.js';
 import { conflict, notFound } from './errors.js';
 
-export type MoveKind = 'stock_in' | 'sale' | 'return' | 'exchange_in' | 'exchange_out' | 'correction';
+export type MoveKind =
+  'stock_in' | 'sale' | 'return' | 'exchange_in' | 'exchange_out' | 'correction';
 
 export interface MoveInput {
   variantId: string;
@@ -65,10 +66,10 @@ export async function applyMoves(c: Tx, staffId: string, moves: MoveInput[]): Pr
     }
     const after = v.on_hand + m.delta;
     if (after < 0) {
-      throw conflict(
-        `Only ${v.on_hand} left of ${v.product} · ${v.colour} · ${v.size}`,
-        { variantId: v.id, onHand: v.on_hand },
-      );
+      throw conflict(`Only ${v.on_hand} left of ${v.product} · ${v.colour} · ${v.size}`, {
+        variantId: v.id,
+        onHand: v.on_hand,
+      });
     }
     await c.query(
       `INSERT INTO stock_moves (variant_id, delta, before_qty, after_qty, kind, sale_id, return_id, receipt_id, unit_cost, note, staff_id, created_at)

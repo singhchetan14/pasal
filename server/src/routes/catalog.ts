@@ -46,7 +46,8 @@ function decodePhoto(dataUrl: string): { mime: string; data: Buffer } {
 
 function checkSizes(kind: Kind, sizes: string[]): string[] {
   const allowed = allSizes(kind);
-  for (const s of sizes) if (!allowed.includes(s)) throw badRequest(`Size ${s} is not a ${kind} size`);
+  for (const s of sizes)
+    if (!allowed.includes(s)) throw badRequest(`Size ${s} is not a ${kind} size`);
   return sortSizes(kind, [...new Set(sizes)]);
 }
 

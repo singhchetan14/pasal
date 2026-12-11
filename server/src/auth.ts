@@ -60,7 +60,9 @@ export async function checkPin(db: Queryable, staffId: string, pin: string): Pro
     throw new AppError(
       401,
       'bad_pin',
-      left > 0 ? `Wrong PIN. ${left} tr${left === 1 ? 'y' : 'ies'} left.` : 'Wrong PIN. Locked for 15 minutes.',
+      left > 0
+        ? `Wrong PIN. ${left} tr${left === 1 ? 'y' : 'ies'} left.`
+        : 'Wrong PIN. Locked for 15 minutes.',
     );
   }
   await db.query(
