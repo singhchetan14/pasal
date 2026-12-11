@@ -1,0 +1,33 @@
+name: Live smoke check
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ['deploy/**', '.github/workflows/smoke.yml']
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://pasal.chetansingh.com.np
+    steps:
+      - name: Wait for the server to wake up
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/api/health" || true)
+            echo "try $i: $code"
+            [ "$code" = 200 ] && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Check health, staff list and the app page
+        run: |
+          set -e
+          curl -fsS "$SITE/api/health"; echo
+          curl -fsS "$SITE/api/auth/staff" | tee staff.json; echo
+          grep -q '"needsSetup":false' staff.json
+          curl -fsS "$SITE/" | grep -q '<div id="root">'
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/api/me")
+          echo "/api/me without a session: $code"; [ "$code" = 401 ]
+          curl -fsSI "$SITE/" | grep -i -E 'strict-transport|content-security'
